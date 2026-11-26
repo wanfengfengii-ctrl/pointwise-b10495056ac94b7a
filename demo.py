@@ -94,12 +94,85 @@ def run(station, sample):
            '频道起点加已播节目拍，分别得 [100,104) 与 [104,106)，Q 余 [106,108)。')
 
 
+def run_overlap(station):
+    channel = '青桥交叠FM'
+    shift = '叠班'
+
+    front_version = request(station, 'ingest', asset='交叠前档',
+                             pcm=[10, 10, 10, 10], beats=4)['version']
+    back_version = request(station, 'ingest', asset='交叠后档',
+                           pcm=[1, 2, 3, 4], beats=4)['version']
+    replacement_version = request(station, 'ingest', asset='交叠补片',
+                                  pcm=[7, 8, 9], beats=3)['version']
+
+    front_revision = request(station, 'compile', program='交叠前档节目', gains=[1],
+                             occurrences=[placement(front_version, 0, [0, 4], [0, 4], '前片')])
+    back_revision = request(station, 'compile', program='交叠后档节目', gains=[1],
+                            occurrences=[placement(back_version, 0, [0, 4], [0, 4], '后片')])
+    pair = request(station, 'schedule_pair', channel=channel, shift=shift, entries=[
+        {'revision': front_revision['revision'], 'start': 100},
+        {'revision': back_revision['revision'], 'start': 102},
+    ])
+    front, back = (item['playable'] for item in pair['entries'])
+
+    first = request(station, 'play', playable=front, batch='X', beats=4)
+    if first['pcm'] != [10, 10, 11, 12]:
+        raise AssertionError(first)
+
+    before_late = request(station, 'handover', channel=channel, shift=shift)
+    back_before = next(row for row in before_late['programs'] if row['playable'] == back)
+    before_coverage = {'covered': back_before['covered'], 'missing': back_before['missing']}
+    if before_coverage != {'covered': [[102, 104]], 'missing': [[104, 106]]}:
+        raise AssertionError(before_coverage)
+
+    replaced = request(station, 'replace', playable=back, target=[0, 3], track=0,
+                       version=replacement_version, source=[0, 3], gain=1,
+                       occurrence_id='补片')
+    if replaced['applied'] != [2, 3]:
+        raise AssertionError(replaced)
+
+    status, late = station.request(
+        'play',
+        {'playable': back, 'batch': 'Y', 'beats': 3},
+        step=1,
+    )
+    if status != 200:
+        raise RuntimeError(f'overlap late play returned {status}: {late}')
+    if (late['window'], late['actual'], late['pcm'], late['complete']) != (
+            [0, 3], [0, 3], [11, 12, 9], True):
+        raise AssertionError(late)
+
+    replay = request(station, 'read', playable=back, batch='Y')
+    tail = request(station, 'play', playable=back, batch='尾拍', beats=1)
+    if tail['pcm'] != [4]:
+        raise AssertionError(tail)
+    tail_replay = request(station, 'read', playable=back, batch='尾拍')
+
+    result = {
+        '晚报批前交班覆盖': before_coverage,
+        '前档四拍频道声': first['pcm'],
+        '换片结果': replaced,
+        '晚报批领取': {
+            'window': late['window'],
+            'actual': late['actual'],
+            'pcm': late['pcm'],
+            'receipts': late['receipts'],
+        },
+        '后档复听': replay['frames'],
+        '尾批新拍': tail['pcm'],
+        '尾批复听': tail_replay['frames'],
+        '已签快照不回写': request(station, 'get_handover', channel=channel, shift=shift) == before_late,
+    }
+    print('POINTWISE_OVERLAP ' + json.dumps(result, ensure_ascii=False), flush=True)
+
+
 def main():
     path = Path(__file__).resolve().parent / 'samples' / 'evening.json'
     sample = json.loads(path.read_text(encoding='utf-8'))
     with TemporaryDirectory() as directory:
         with LiveStation(Path(directory) / 'station.db') as station:
             run(station, sample)
+            run_overlap(station)
 
 
 if __name__ == '__main__':

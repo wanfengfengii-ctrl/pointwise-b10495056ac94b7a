@@ -3,6 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 from dataclasses import is_dataclass
 
+from station.air.channel_ledger import init_channel_ledger
 from station.air.ledger import init_ledger
 from station.air.output import play, replace
 from station.air.queue import init_queue
@@ -17,6 +18,7 @@ from station.review.history import read, read_original_receipts
 from station.schedule.admission import schedule
 from station.schedule.handover import get_handover, handover, init_handovers
 from station.schedule.lineup import init_lineup
+from station.schedule.pairs import init_pairs, schedule_pair
 from station.schedule.shift import init_shifts
 
 
@@ -26,6 +28,7 @@ def _audition(db, version, source):
 
 _WRITES = {
     'ingest': ingest, 'retire': retire_asset, 'compile': compile, 'schedule': schedule,
+    'schedule_pair': schedule_pair,
     'play': play, 'replace': replace, 'handover': handover,
 }
 _READS = {
@@ -33,8 +36,9 @@ _READS = {
     'receipts': read_original_receipts, 'replay_receipt': replay_receipt,
     'get_handover': get_handover,
 }
-_INITIALIZERS = (init_catalog, init_revisions, init_shifts, init_lineup, init_queue,
-                 init_receipts, init_ledger, init_handovers)
+_INITIALIZERS = (init_catalog, init_revisions, init_shifts, init_lineup, init_pairs,
+                 init_queue, init_receipts, init_ledger, init_channel_ledger,
+                 init_handovers)
 
 
 class StationService:

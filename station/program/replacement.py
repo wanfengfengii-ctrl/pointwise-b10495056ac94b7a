@@ -30,4 +30,5 @@ def clip_dispatch(clip, window):
         return None
     offset = start - clip.start
     return DispatchSlice(clip.track, start, stop, clip.pcm[offset:offset + stop - start],
-                         clip.gain, clip.occurrence_id, clip.version, clip.source_start + offset)
+                         clip.gain, clip.occurrence_id, clip.version, clip.source_start + offset,
+                         clip.playable)

@@ -35,8 +35,9 @@ def played_frontier(db, playable):
     return value
 
 
-def append_played_segment(db, playable, batch, start, frames):
-    if not frames or start != played_frontier(db, playable):
+def append_played_segment(db, playable, batch, start, frames, *, require_frontier=True):
+    frames = tuple(frames)
+    if not frames or (require_frontier and start != played_frontier(db, playable)):
         raise ValueError('output must extend the committed frontier')
     if any(frame.beat != start + offset for offset, frame in enumerate(frames)):
         raise ValueError('output frames must be consecutive')

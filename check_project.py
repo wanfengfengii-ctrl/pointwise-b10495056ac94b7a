@@ -1,14 +1,22 @@
-"""Run this project's full unittest suite from the repository root."""
+"""Run the ordinary regression suite and overlap HTTP chain from repo root."""
 import sys
 import unittest
 
 
 def main():
-    suite = unittest.defaultTestLoader.discover('tests', top_level_dir='.')
+    loader = unittest.defaultTestLoader
+    suite = loader.discover('tests', top_level_dir='.')
+    try:
+        import pair_scenario
+    except ImportError:
+        pass
+    else:
+        suite.addTests(loader.loadTestsFromModule(pair_scenario))
+
     if suite.countTestCases():
         result = unittest.TextTestRunner(verbosity=2).run(suite)
     else:
-        print('No tests discovered in tests/', file=sys.stderr)
+        print('No tests discovered in tests/ or pair_scenario.py', file=sys.stderr)
         result = unittest.TestResult()
     for status, failed_cases in (
         ('FAIL', (test for test, _ in result.failures)),

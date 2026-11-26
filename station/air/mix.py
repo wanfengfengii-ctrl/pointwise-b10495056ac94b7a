@@ -9,6 +9,13 @@ class Contribution:
     occurrence_id: str
     version: int
     source_beat: int
+    playable: int | None = None
+
+    def to_dict(self):
+        result = asdict(self)
+        if self.playable is None:
+            result.pop('playable')
+        return result
 
 
 @dataclass(frozen=True)
@@ -16,15 +23,21 @@ class MixFrame:
     beat: int
     sample: int
     contributions: tuple[Contribution, ...]
+    channel_beat: int | None = None
 
     def to_dict(self):
-        return {'beat': self.beat, 'sample': self.sample,
-                'contributions': [asdict(item) for item in self.contributions]}
+        result = {'beat': self.beat}
+        if self.channel_beat is not None:
+            result['channel_beat'] = self.channel_beat
+        result['sample'] = self.sample
+        result['contributions'] = [item.to_dict() for item in self.contributions]
+        return result
 
     @classmethod
     def from_record(cls, record):
         return cls(record['beat'], record['sample'],
-                   tuple(Contribution(**item) for item in record['contributions']))
+                   tuple(Contribution(**item) for item in record['contributions']),
+                   record.get('channel_beat'))
 
 
 def mix_frames(slices: tuple[DispatchSlice, ...], start, stop):
@@ -38,6 +51,7 @@ def mix_frames(slices: tuple[DispatchSlice, ...], start, stop):
             index = beat - start
             samples[index] += clip.pcm[offset] * clip.gain
             contributions[index].append(Contribution(clip.track, clip.occurrence_id,
-                                                     clip.version, clip.source_start + offset))
+                                                     clip.version, clip.source_start + offset,
+                                                     getattr(clip, 'playable', None)))
     return tuple(MixFrame(start + index, sample, tuple(contributions[index]))
                  for index, sample in enumerate(samples))

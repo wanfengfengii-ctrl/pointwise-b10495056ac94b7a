@@ -98,6 +98,15 @@ def batch_receipts(db, batch):
     return [json.loads(row['payload']) for row in rows]
 
 
+def play_response(db, batch):
+    receipts = batch_receipts(db, batch)
+    return {'playable': batch.playable, 'batch': batch.batch,
+            'window': [batch.start, batch.stop], 'actual': [batch.start, batch.next_beat],
+            'complete': batch.complete,
+            'pcm': [sample for receipt in receipts for sample in receipt['pcm']],
+            'receipts': receipts}
+
+
 def replay_receipt(db, playable, batch, start, receipt):
     record = require_batch(db, playable, batch)
     start = integer(start, 'start', 0, MAX_BEATS)

@@ -16,6 +16,7 @@ class DispatchSlice:
     occurrence_id: str
     version: int
     source_start: int
+    playable: int | None = None
 
 
 @dataclass(frozen=True)

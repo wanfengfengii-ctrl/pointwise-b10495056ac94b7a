@@ -1,5 +1,6 @@
 from station.air.ledger import append_played_segment, played_frontier
 from station.air.mix import mix_frames
+from station.air.pair_output import actual_frontier, play_pair
 from station.air.queue import consume_pending, install_queue, load_queue, replace_pending
 from station.air.receipts import batch_receipts, begin_batch, load_batch, save_receipt
 from station.contract import MAX_BEATS, identifier, integer, key
@@ -8,6 +9,7 @@ from station.program.editing import get_revision
 from station.program.replacement import validate_replacement
 from station.schedule.admission import open_playable
 from station.schedule.lineup import find_playable
+from station.schedule.pairs import find_pair_for_playable
 
 
 def commit_output_step(db, queue, batch, stop):
@@ -35,6 +37,10 @@ def play(db, playable, batch, beats, *, _segment_limit=None):
     beats = integer(beats, 'beats', 1, MAX_BEATS)
     if _segment_limit is not None:
         integer(_segment_limit, 'segment limit', 0, MAX_BEATS)
+    pair = find_pair_for_playable(db, playable)
+    if pair is not None:
+        return play_pair(db, playable, batch, beats,
+                         _segment_limit=_segment_limit, pair=pair)
     queue = load_queue(db, playable)
     entry, dispatch = open_playable(db, playable, staged=queue is not None)
     if dispatch is not None:
@@ -59,5 +65,5 @@ def replace(db, playable, target, track, version, source, gain, occurrence_id=No
     if queue is None:
         dispatch = make_dispatch(db, get_revision(db, entry.revision))
         queue = install_queue(db, entry.playable, dispatch)
-    frontier = played_frontier(db, entry.playable)
+    frontier = actual_frontier(db, entry)
     return replace_pending(db, entry.playable, queue, incoming, frontier)
